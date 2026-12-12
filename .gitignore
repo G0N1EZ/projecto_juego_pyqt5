@@ -1,0 +1,5 @@
+__pycache__/
+*.pyc
+.DS_Store
+.vscode/
+.REVISION_Y_HOJA_DE_RUTA.md

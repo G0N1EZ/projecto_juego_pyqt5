@@ -1,6 +1,6 @@
 import sys
 from PyQt5.QtWidgets import QApplication
-from frontend.VentanaJuego import VentanaJuego
+from juego.graficos.ventana import VentanaJuego
 
 
 
@@ -11,7 +11,7 @@ if __name__ == "__main__":
         print(f"Valor: {value}")
         print(f"Traceback: {traceback}")
 
-    sys.__excepthook__ = hook
+    sys.excepthook = hook
 
     # Crear instancia del backend (lógica del juego)
 

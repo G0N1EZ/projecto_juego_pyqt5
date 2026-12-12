@@ -1,3 +1,0 @@
-
-
-TAMANO_CHUNK = 8

@@ -19,44 +19,43 @@ para esto vamos a ocupar principalmente a la hora de procesar objetos 2d a 3d la
 5. Sistema de combate
 6. ...
 
-## Resumen de estructura frontend actual
-1. **parametros.py (El Archivo de Configuración)**
-Qué hace: Es la única fuente de la verdad para los "números mágicos" de tu juego (velocidades, rutas de archivos, tamaños).
+## Cómo ejecutar
+```
+pip install -r requirements.txt
+python main.py
+```
+Se puede ejecutar desde cualquier carpeta: las rutas de las imágenes se calculan desde `juego/config.py`.
 
-Regla de oro para el futuro: Si vas a escribir un número o una ruta de archivo más de una vez en tu código, ponlo aquí. Si en el futuro quieres que el jugador camine más rápido, solo cambias VELOCIDAD_JUGADOR aquí y todo el juego se adapta sin tener que buscar en cientos de líneas de código.
+## Estructura del proyecto
+```
+projecto_juego_pyqt5/
+├── main.py                 # punto de entrada
+├── requirements.txt
+├── assets/                 # solo imágenes (terreno, personajes, TinySwords)
+├── herramientas/           # programas aparte (cortador de sprites), no se importan desde el juego
+└── juego/
+    ├── config.py           # todos los parámetros y rutas (única fuente de "números mágicos")
+    ├── nucleo/             # lógica pura, NUNCA importa PyQt5
+    │   ├── coordenadas.py  # única fórmula isométrica y conversiones mundo/tile/chunk
+    │   ├── mundo.py        # MapaProcedimental: genera los chunks
+    │   └── entidades/      # lógica de jugador, enemigos... (Fase 1 en adelante)
+    └── graficos/           # todo lo que usa PyQt5
+        ├── ventana.py      # VentanaJuego: orquesta y corre el game loop (QTimer 16 ms)
+        ├── escena.py       # MapaVisual: dibuja los chunks como tiles isométricas
+        ├── camara.py       # VistaJugador: zoom y registro del teclado
+        ├── recursos.py     # GestorActivos: recorta las tiles de la hoja de sprites
+        └── sprite_jugador.py  # Jugador: sprite animado
+```
 
-2. **jugador.py (La Entidad / El Actor)**
-Qué hace: Representa un objeto dinámico en el mundo. Hereda de QGraphicsPixmapItem para poder dibujarse.
+**Regla principal:** el núcleo decide y los gráficos dibujan. `nucleo/` no conoce PyQt5; `graficos/` lee el estado del núcleo.
 
-Cómo funciona: * Guarda su propio estado: su posición matemática en el mundo (cor_x, cor_y), hacia dónde mira y qué fotograma de animación está reproduciendo.
+La revisión completa, las reglas de arquitectura y la hoja de ruta por fases están en [`REVISION_Y_HOJA_DE_RUTA.md`](REVISION_Y_HOJA_DE_RUTA.md).
 
-Calcula su propia proyección: Tiene una función que traduce sus coordenadas de cuadrícula a la vista isométrica (diamante) para saber dónde dibujarse en la pantalla.
+12-12-2026: decidi arreglar el sistema de coordenadas, para unificar todo el cambio desde funciones centralizadas. En el mismo modulo de ```coordenadas.py``` estan los cambios:
 
-Regla de oro para el futuro: Cualquier cosa que el jugador haga o tenga (salud, inventario, atacar) debe programarse dentro de esta clase.
-
-3. **VistaJugador.py (El Teclado y el Lente)**
-Qué hace: Es la ventana física (QGraphicsView) por donde el jugador humano mira el mundo. También es el "teclado".
-
-Cómo funciona: En lugar de procesar el movimiento, ahora solo registra la intención. Usamos un Set (conjunto) en Python para guardar qué teclas están presionadas actualmente y cuáles se soltaron.
-
-Regla de oro para el futuro: Este archivo solo debe preocuparse por leer los controles del usuario (teclado, ratón) y aplicar zoom. No debe contener reglas del juego ni saber dónde está el jugador.
-
-4. **MapaVisual.py (El Escenario)**
-Qué hace: Es el lienzo (QGraphicsScene) donde se pintan los bloques de tierra, agua y ahora, el jugador.
-
-Cómo funciona: Mantiene un registro de qué "chunks" (trozos de mapa) están generados y dibujados para no sobrecargar la memoria.
-
-Regla de oro para el futuro: Si vas a añadir árboles, enemigos, edificios o cualquier cosa visual, se añaden a esta escena. Asegúrate de usar setZValue() correctamente (como hicimos con el jugador) para que los objetos que están "delante" tapen a los que están "detrás".
-
-5. **VentanaJuego.py (El Controlador Principal / El Motor)**
-Qué hace: Es el director de la orquesta. Conecta todo.
-
-Cómo funciona (El Game Loop): Implementamos un QTimer que se ejecuta unas 60 veces por segundo (16ms). En cada "tic" del reloj, hace tres cosas en este orden exacto:
-
-Lee el Input: Pregunta a VistaJugador qué teclas están presionadas.
-
-Actualiza el Estado: Cambia la posición lógica del Jugador y actualiza la animación.
-
-Renderiza: Le ordena a la VistaJugador que centre su lente (centerOn) en las nuevas coordenadas del jugador y revisa si es necesario generar más mapa procedimental en esa nueva ubicación.
-
-Regla de oro para el futuro: Toda la lógica central (qué pasa si el jugador toca un objeto, si el jugador pasa de nivel) se orquesta aquí, leyendo información de las entidades y actualizando el mapa.
+- ```mundo_a_iso(x,y)```:  entrega la posición logica de la cuadricula local y la traduce a la posición de los pixeles en pantalla para una vista isometrica.
+- ```iso_a_mundo(ix,iy)```: Hace la conversión revera a la anterior.
+- ```mundo_a_tile(tx,ty)```: recibe la ubicacion del mundo logica, y devuelve la casilla donde se encuentra esa ubicacion, dado que hay mucha distancia entre casilla y casilla. Las casillas son en sí la cuadricula que permite pintar el mundo de forma más facil y reconocible para el jugador.
+- ```tile_a_chunk(tx,ty)```: Se usa para a partir de la ubicacion de la casilla saber en que chunk esta ubicado el jugador.
+- ```tile_a_local(tx,ty)```: recibe una casilla y retorna su posición relativa dentro del chunk en el que se encuentra. La posicion dentro de el chunk siempre es de o a 7 porque hay 8 casillas por chunk. Notar que en python % con negativos da positivos.
+-```mundo_a_chunk```: recibe una posicion float relativa del mundo y devuelve el chunk donde se encuentra ese punto, como alternatva a la conversion isometrica normal o a pasar por tile.
